@@ -66,6 +66,26 @@ Random.seed!(1234567)
         end
     end
 end
+@testset "Singular triplets and returned factorization ($T, $method)" for T in (Float64, ComplexF32, ComplexF64), method in (:ritz, :harmonic)
+    A = randn(MersenneTwister(34), T, 30, 40)
+    v0 = normalize(randn(MersenneTwister(16), T, 40))
+    F, L, history = svdl(A; nsv=2, k=10, vecs=:both, v0=copy(v0), method=method,
+                        maxiter=100, tol=1e-7, reltol=1e-7, log=true)
+    @test history.isconverged
+    @test F.S ≈ svdvals(A)[1:2] rtol=1e-5
+    @test norm(A * F.V - F.U * Diagonal(F.S)) ≤ 5e-6 * norm(A)
+    @test norm(A' * F.U - F.V * Diagonal(F.S)) ≤ 5e-6 * norm(A)
+    @test norm(F.U' * F.U - I) ≤ 5e-6
+    @test norm(F.V' * F.V - I) ≤ 5e-6
+    s, Lvalues = svdl(A; nsv=2, k=10, vecs=:none, v0=copy(v0), method=method,
+                      maxiter=100, tol=1e-7, reltol=1e-7)
+    @test s ≈ F.S
+    @test Matrix(Lvalues.B) ≈ Matrix(L.B)
+    @test Lvalues.β ≈ L.β
+    @test Matrix(L.B) == Matrix(last(history[:Bs]))
+    @test L.β == last(history[:betas])
+end
+
 end #svdl
 
 @testset "BrokenArrowBidiagonal" begin
